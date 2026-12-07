@@ -36,6 +36,7 @@
     <ClCompile Include="MaxUsd.MathUtils.test.cpp" />
     <ClCompile Include="MaxUsd.MeshConversion.test.cpp" />
     <ClCompile Include="MaxUsd.MeshNormals.test.cpp" />
+    <ClCompile Include="MaxUsd.SmoothingGroups.test.cpp" />
     <ClCompile Include="MaxUsd.MeshUtils.test.cpp" />
     <ClCompile Include="MaxUsd.test.cpp" />
     <ClCompile Include="MaxUsd.TranslationUtils.test.cpp" />

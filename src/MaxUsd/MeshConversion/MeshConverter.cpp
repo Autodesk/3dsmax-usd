@@ -438,10 +438,24 @@ void MeshConverter::ConvertToUSDMesh(
             const auto faceVertexIndiceSize = maxMesh.FaceVertexIndicesCount();
             faceVertexIndices.reserve(faceVertexIndiceSize);
 
+            // One raw smoothing group mask per exported face.
+            const bool       exportSmoothingGroups = options.GetExportSmoothingGroups();
+            pxr::VtUIntArray smoothingGroups;
+            bool             hasSmoothingGroups = false;
+            if (exportSmoothingGroups) {
+                smoothingGroups.reserve(faceCount);
+            }
+
             for (auto i = 0; i < faceCount; ++i) {
                 const auto faceDeg = maxMesh.FaceDegree(i);
                 if (maxMesh.FaceIsDead(i) || faceDeg < 3) {
                     continue;
+                }
+
+                if (exportSmoothingGroups) {
+                    const DWORD mask = maxMesh.FaceSmoothingGroup(i);
+                    smoothingGroups.push_back(mask);
+                    hasSmoothingGroups |= mask != 0;
                 }
 
                 faceVertexCount.push_back(faceDeg);
@@ -455,6 +469,17 @@ void MeshConverter::ConvertToUSDMesh(
             }
             faceVertexCountsAttr.Set(faceVertexCount, usdTime);
             faceVertexIndicesAttr.Set(faceVertexIndices, usdTime);
+
+            // When animated, author even all-zero masks so that every topology sample has a
+            // matching smoothing group sample.
+            if (exportSmoothingGroups && (animated || hasSmoothingGroups)) {
+                pxr::UsdGeomPrimvarsAPI(usdMesh)
+                    .CreatePrimvar(
+                        pxr::MaxUsdPrimvarTokens->smoothingGroups,
+                        pxr::SdfValueTypeNames->UIntArray,
+                        pxr::UsdGeomTokens->uniform)
+                    .Set(smoothingGroups, usdTime);
+            }
         }
     }
 
