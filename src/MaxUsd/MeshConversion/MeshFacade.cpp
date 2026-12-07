@@ -192,6 +192,14 @@ DWORD MeshFacade::GetAllSmGroups() const
     return polyMesh->GetAllSmGroups();
 }
 
+DWORD MeshFacade::FaceSmoothingGroup(int faceIdx) const
+{
+    if (triMesh) {
+        return triMesh->faces[faceIdx].smGroup;
+    }
+    return polyMesh->F(faceIdx)->smGroup;
+}
+
 void MeshFacade::LoadNormals()
 {
     // Mesh :
