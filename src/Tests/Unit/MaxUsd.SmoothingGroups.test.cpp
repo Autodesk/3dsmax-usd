@@ -234,6 +234,39 @@ TEST(SmoothingGroupsTest, AnimatedAllZeroIsAuthored)
 	EXPECT_EQ(times[0], 1.0);
 }
 
+TEST(SmoothingGroupsTest, AnimatedZeroThenMasksKeepsEarlyZeros)
+{
+	// Without the all-zero sample at time 1, the time 2 masks would be held back to time 1.
+	const auto stage = pxr::UsdStage::CreateInMemory();
+
+	MNMesh zeroCube = TestUtils::CreateCube(false);
+	MaxUsd::MeshFacade zeroFacade{ &zeroCube };
+	Export(zeroFacade, stage, NoNormalsOptions(), pxr::UsdTimeCode(1), /*animated*/ true);
+
+	MNMesh maskedCube = CreateMaskedCube();
+	MaxUsd::MeshFacade maskedFacade{ &maskedCube };
+	const auto usdMesh = Export(maskedFacade, stage, NoNormalsOptions(), pxr::UsdTimeCode(2), /*animated*/ true);
+
+	const auto pv = SmGroupPrimvar(usdMesh);
+	ASSERT_TRUE(pv.IsDefined());
+
+	pxr::VtUIntArray atOne;
+	ASSERT_TRUE(pv.Get(&atOne, pxr::UsdTimeCode(1)));
+	ASSERT_EQ(atOne.size(), 6u);
+	for (size_t i = 0; i < atOne.size(); ++i)
+	{
+		EXPECT_EQ(atOne[i], 0u) << "time 1, face " << i;
+	}
+
+	pxr::VtUIntArray atTwo;
+	ASSERT_TRUE(pv.Get(&atTwo, pxr::UsdTimeCode(2)));
+	ASSERT_EQ(atTwo.size(), polyMasks.size());
+	for (size_t i = 0; i < atTwo.size(); ++i)
+	{
+		EXPECT_EQ(atTwo[i], polyMasks[i]) << "time 2, face " << i;
+	}
+}
+
 TEST(SmoothingGroupsTest, SplitFacesKeepMask)
 {
 	// MakeConvex splits the concave quad in two; both halves keep the mask.
@@ -296,6 +329,35 @@ TEST(SmoothingGroupsTest, RoundTripPolyMesh)
 	for (int i = 0; i < 6; ++i)
 	{
 		EXPECT_EQ(reimported.F(i)->smGroup, polyMasks[i]) << "face " << i;
+	}
+}
+
+TEST(SmoothingGroupsTest, RoundTripTriMesh)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	MNMesh cube = TestUtils::CreateCube(false);
+	Mesh tri;
+	cube.OutToTri(tri);
+	ASSERT_EQ(tri.numFaces, 12);
+	const std::vector<DWORD> triMasks = { 0, 1, 2, 4, 3, 0x80000000, 0x80000001, 7, 0x10, 0xFFFFFFFF, 0x100, 0 };
+	for (int i = 0; i < tri.numFaces; ++i)
+	{
+		tri.faces[i].smGroup = triMasks[i];
+	}
+
+	// Same settings as ExportTriMesh: one USD face per Max triangle, in order.
+	MaxUsd::MeshFacade facade{ &tri };
+	const auto usdMesh = Export(facade, stage, NoNormalsOptions());
+	pxr::VtIntArray faceVertexCount;
+	ASSERT_TRUE(usdMesh.GetFaceVertexCountsAttr().Get(&faceVertexCount));
+	ASSERT_EQ(faceVertexCount.size(), triMasks.size());
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), tri.numFaces);
+	for (int i = 0; i < tri.numFaces; ++i)
+	{
+		EXPECT_EQ(reimported.F(i)->smGroup, triMasks[i]) << "face " << i;
 	}
 }
 
@@ -447,4 +509,28 @@ TEST(SmoothingGroupsTest, NotImportedAsMapChannel)
 	{
 		EXPECT_EQ(reimported.F(i)->smGroup, polyMasks[i]) << "face " << i;
 	}
+}
+
+TEST(SmoothingGroupsTest, IntPrimvarNotImportedAsMapChannel)
+{
+	// Same as NotImportedAsMapChannel, but with the int[] form of the primvar, which the importer also accepts.
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	const auto usdMesh = AuthorTwoTriangles(stage);
+	CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->IntArray, pxr::UsdGeomTokens->uniform)
+		.Set(pxr::VtIntArray({ 6, std::numeric_limits<int>::min() }));
+
+	MaxUsd::PrimvarMappingOptions opts;
+	opts.SetImportUnmappedPrimvars(true);
+	MaxUsd::MeshConverter converter;
+	MNMesh reimported;
+	std::map<int, std::string> channelNames;
+	converter.ConvertToMNMesh(usdMesh, reimported, opts, channelNames);
+
+	for (const auto& entry : channelNames)
+	{
+		EXPECT_NE(entry.second, "maxUsd:smoothingGroups") << "channel " << entry.first;
+	}
+	ASSERT_EQ(reimported.FNum(), 2);
+	EXPECT_EQ(reimported.F(0)->smGroup, 6u);
+	EXPECT_EQ(reimported.F(1)->smGroup, 0x80000000u);
 }
