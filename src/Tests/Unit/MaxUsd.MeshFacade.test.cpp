@@ -17,6 +17,8 @@
 
 #include "TestUtils.h"
 
+#include <MaxUsd/MaxTokens.h>
+
 // Helper class to test MeshFacade, giving access to its protected members.
 class MeshFacadeTester : public MaxUsd::MeshFacade
 {
@@ -214,6 +216,28 @@ TEST(MeshFacadeTest, AllSmGroups)
 	// Generate smoothing groups (one per face with this angle treshold)
 	triCube.AutoSmooth(0.1f, FALSE, FALSE);
 	ASSERT_EQ(7, triFacade.GetAllSmGroups()); // 7 -> 0111 -> 3 smoothing groups needed for a cube.
+}
+
+TEST(MeshFacadeTest, FaceSmoothingGroup)
+{
+	MNMesh polyCube = TestUtils::CreateCube(false);
+	Mesh triCube;
+	polyCube.OutToTri(triCube);
+
+	MaxUsd::MeshFacade polyFacade{ &polyCube };
+	MaxUsd::MeshFacade triFacade{ &triCube };
+
+	polyCube.F(0)->smGroup = 0x80000001;
+	polyCube.F(1)->smGroup = 0;
+	EXPECT_EQ(0x80000001u, polyFacade.FaceSmoothingGroup(0));
+	EXPECT_EQ(0u, polyFacade.FaceSmoothingGroup(1));
+
+	triCube.faces[0].smGroup = 6;
+	triCube.faces[1].smGroup = 0x80000000;
+	EXPECT_EQ(6u, triFacade.FaceSmoothingGroup(0));
+	EXPECT_EQ(0x80000000u, triFacade.FaceSmoothingGroup(1));
+
+	EXPECT_EQ("maxUsd:smoothingGroups", pxr::MaxUsdPrimvarTokens->smoothingGroups.GetString());
 }
 
 TEST(MeshFacadeTest, LoadNormals_Specified_Mesh)

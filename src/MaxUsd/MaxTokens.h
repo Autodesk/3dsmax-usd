@@ -46,7 +46,8 @@ TF_DECLARE_PUBLIC_TOKENS(MaxUsdMetadataTokens, MaxUSDAPI, MAX_USD_METADATA_TOKEN
     (mapShading) \
     (vertexColor) \
     (displayColor) \
-    (displayOpacity)
+    (displayOpacity) \
+    ((smoothingGroups, "maxUsd:smoothingGroups"))
 // clang-format on
 
 TF_DECLARE_PUBLIC_TOKENS(MaxUsdPrimvarTokens, MaxUSDAPI, MAX_USD_PRIMVAR_TOKENS);

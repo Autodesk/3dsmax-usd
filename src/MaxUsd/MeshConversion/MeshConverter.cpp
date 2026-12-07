@@ -438,10 +438,24 @@ void MeshConverter::ConvertToUSDMesh(
             const auto faceVertexIndiceSize = maxMesh.FaceVertexIndicesCount();
             faceVertexIndices.reserve(faceVertexIndiceSize);
 
+            // One raw smoothing group mask per exported face.
+            const bool       exportSmoothingGroups = options.GetExportSmoothingGroups();
+            pxr::VtUIntArray smoothingGroups;
+            bool             hasSmoothingGroups = false;
+            if (exportSmoothingGroups) {
+                smoothingGroups.reserve(faceCount);
+            }
+
             for (auto i = 0; i < faceCount; ++i) {
                 const auto faceDeg = maxMesh.FaceDegree(i);
                 if (maxMesh.FaceIsDead(i) || faceDeg < 3) {
                     continue;
+                }
+
+                if (exportSmoothingGroups) {
+                    const DWORD mask = maxMesh.FaceSmoothingGroup(i);
+                    smoothingGroups.push_back(mask);
+                    hasSmoothingGroups |= mask != 0;
                 }
 
                 faceVertexCount.push_back(faceDeg);
@@ -455,6 +469,17 @@ void MeshConverter::ConvertToUSDMesh(
             }
             faceVertexCountsAttr.Set(faceVertexCount, usdTime);
             faceVertexIndicesAttr.Set(faceVertexIndices, usdTime);
+
+            // When animated, author even all-zero masks so that every topology sample has a
+            // matching smoothing group sample.
+            if (exportSmoothingGroups && (animated || hasSmoothingGroups)) {
+                pxr::UsdGeomPrimvarsAPI(usdMesh)
+                    .CreatePrimvar(
+                        pxr::MaxUsdPrimvarTokens->smoothingGroups,
+                        pxr::SdfValueTypeNames->UIntArray,
+                        pxr::UsdGeomTokens->uniform)
+                    .Set(smoothingGroups, usdTime);
+            }
         }
     }
 
@@ -555,6 +580,7 @@ void MeshConverter::ConvertToMNMesh(
     ApplyUSDNormals(mesh, maxMesh, timeCode);
     ApplyUSDPrimvars(mesh, maxMesh, options, channelNames, timeCode);
     ApplyUSDMaterialIDs(mesh.GetPrim(), maxMesh, timeCode, geomsubSetsMaterial);
+    ApplyUSDSmoothingGroups(mesh, maxMesh, timeCode);
 
     maxMesh.FillInMesh();
 
@@ -607,6 +633,72 @@ void MeshConverter::ApplyUSDNormals(
     NormalsBuilder normalsBuilder(&maxMesh, orientation == pxr::UsdGeomTokens->leftHanded);
     normalsBuilder.Build(attribute, interpolation, primvar.get(), mesh, timeCode);
 }
+
+void MeshConverter::ApplyUSDSmoothingGroups(
+    const pxr::UsdGeomMesh& mesh,
+    MNMesh&                 maxMesh,
+    const pxr::UsdTimeCode& timeCode)
+{
+    const auto primvar
+        = pxr::UsdGeomPrimvarsAPI(mesh).GetPrimvar(pxr::MaxUsdPrimvarTokens->smoothingGroups);
+    pxr::VtValue value;
+    if (!primvar || !primvar.ComputeFlattened(&value, timeCode)) {
+        return;
+    }
+
+    const auto& primPath = mesh.GetPrim().GetPath().GetString();
+    const auto& primvarName = pxr::MaxUsdPrimvarTokens->smoothingGroups.GetString();
+    if (primvar.GetInterpolation() != pxr::UsdGeomTokens->uniform) {
+        MaxUsd::Log::Warn(
+            "Smoothing groups were not imported on {0}: the {1} primvar has {2} interpolation, "
+            "uniform is expected.",
+            primPath,
+            primvarName,
+            primvar.GetInterpolation().GetString());
+        return;
+    }
+
+    pxr::VtIntArray faceVertexCount;
+    mesh.GetFaceVertexCountsAttr().Get(&faceVertexCount, timeCode);
+
+    const auto applyMasks = [&](const auto& masks) {
+        if (masks.size() != faceVertexCount.size()) {
+            MaxUsd::Log::Warn(
+                "Smoothing groups were not imported on {0}: the {1} primvar has {2} values for {3} "
+                "faces.",
+                primPath,
+                primvarName,
+                std::to_string(masks.size()),
+                std::to_string(faceVertexCount.size()));
+            return;
+        }
+        // Faces with fewer than 3 vertices are not imported, skip their masks.
+        int maxFaceIdx = 0;
+        for (size_t usdFaceIdx = 0; usdFaceIdx < faceVertexCount.size(); ++usdFaceIdx) {
+            if (faceVertexCount[usdFaceIdx] < 3) {
+                continue;
+            }
+            if (maxFaceIdx >= maxMesh.numf) {
+                break;
+            }
+            maxMesh.F(maxFaceIdx++)->smGroup = static_cast<DWORD>(masks[usdFaceIdx]);
+        }
+    };
+
+    if (value.IsHolding<pxr::VtUIntArray>()) {
+        applyMasks(value.UncheckedGet<pxr::VtUIntArray>());
+    } else if (value.IsHolding<pxr::VtIntArray>()) {
+        applyMasks(value.UncheckedGet<pxr::VtIntArray>());
+    } else {
+        MaxUsd::Log::Warn(
+            "Smoothing groups were not imported on {0}: the {1} primvar is of type {2}, uint[] or "
+            "int[] is expected.",
+            primPath,
+            primvarName,
+            value.GetTypeName());
+    }
+}
+
 bool MeshConverter::ApplyMaxNormals(
     MeshFacade&                     maxMesh,
     pxr::UsdGeomMesh&               mesh,
@@ -817,6 +909,7 @@ void MeshConverter::ResolveChannelPrimvars(
         // Well known primvars, these are handled separately.
         if (primvar.GetPrimvarName() == pxr::MaxUsdPrimvarTokens->displayOpacity
             || primvar.GetPrimvarName() == pxr::MaxUsdPrimvarTokens->displayColor
+            || primvar.GetPrimvarName() == pxr::MaxUsdPrimvarTokens->smoothingGroups
             || primvar.GetName() == pxr::UsdImagingTokens->primvarsNormals) {
             continue;
         }

@@ -49,6 +49,7 @@ public Q_SLOTS:
     void on_MeshFormatComboBox_currentIndexChanged(int index);
     void on_PreserveEdgeOrientationCheckBox_stateChanged(int state);
     void on_BakeOffsetTransformCheckBox_stateChanged(int state);
+    void on_SmoothingGroupsCheckBox_stateChanged(int state);
     void on_NormalsComboBox_currentIndexChanged(int index);
     void on_VertexChannelsComboBox_currentIndexChanged(int index);
     void on_VertexChannelsToolButton_clicked();

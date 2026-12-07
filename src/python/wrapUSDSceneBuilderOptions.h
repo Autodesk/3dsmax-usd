@@ -104,6 +104,18 @@ public:
     void SetPreserveEdgeOrientation(bool preserveEdgeOrientation);
 
     /**
+     * \brief Gets whether or not face smoothing groups are exported.
+     * \return True if exporting smoothing groups, false otherwise.
+     */
+    bool GetExportSmoothingGroups() const;
+
+    /**
+     * \brief Sets whether or not face smoothing groups are exported.
+     * \param exportSmoothingGroups True to export smoothing groups, false otherwise.
+     */
+    void SetExportSmoothingGroups(bool exportSmoothingGroups);
+
+    /**
      * \brief Returns the export log path.
      * \return the log's path.
      */

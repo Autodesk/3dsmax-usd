@@ -52,6 +52,7 @@ public:
     MaxUSDAPI int FaceVertexIndicesCount();
 
     MaxUSDAPI DWORD GetAllSmGroups() const;
+    MaxUSDAPI DWORD FaceSmoothingGroup(int faceIdx) const;
 
     MaxUSDAPI void          LoadNormals();
     MaxUSDAPI int           NormalCount() const;

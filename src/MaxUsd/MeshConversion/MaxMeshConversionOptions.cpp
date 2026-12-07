@@ -46,6 +46,7 @@ const VtDictionary& MaxMeshConversionOptions::GetDefaultDictionary()
             = static_cast<int>(PrimvarLayoutInference::IfStatic);
         defaultDict[MaxUsdMaxMeshConversionOptions->bakeObjectOffsetTransform] = true;
         defaultDict[MaxUsdMaxMeshConversionOptions->preserveEdgeOrientation] = false;
+        defaultDict[MaxUsdMaxMeshConversionOptions->exportSmoothingGroups] = true;
         defaultDict[MaxUsdMaxMeshConversionOptions->channelToPrimvarConfig]
             = GetDefaultChannelPrimvarMappings();
     });
@@ -189,4 +190,16 @@ void MaxMeshConversionOptions::SetPreserveEdgeOrientation(bool preserve)
 bool MaxMeshConversionOptions::GetPreserveEdgeOrientation() const
 {
     return VtDictionaryGet<bool>(options, MaxUsdMaxMeshConversionOptions->preserveEdgeOrientation);
+}
+
+void MaxMeshConversionOptions::SetExportSmoothingGroups(bool exportSmoothingGroups)
+{
+    options[MaxUsdMaxMeshConversionOptions->exportSmoothingGroups] = exportSmoothingGroups;
+}
+
+bool MaxMeshConversionOptions::GetExportSmoothingGroups() const
+{
+    // Default to true when the key is missing, e.g. options saved before this option existed.
+    return VtDictionaryGet<bool>(
+        options, MaxUsdMaxMeshConversionOptions->exportSmoothingGroups, VtDefault = true);
 }

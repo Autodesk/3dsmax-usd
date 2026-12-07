@@ -136,6 +136,18 @@ public:
     void SetPreserveEdgeOrientation(bool preserve);
 
     /**
+     * \brief Gets whether or not face smoothing groups are exported.
+     * \return True if exporting smoothing groups, false otherwise.
+     */
+    bool GetExportSmoothingGroups() const;
+
+    /**
+     * \brief Sets whether or not face smoothing groups are exported.
+     * \param exportSmoothingGroups True to export smoothing groups, false otherwise.
+     */
+    void SetExportSmoothingGroups(bool exportSmoothingGroups);
+
+    /**
      * \brief Sets default channel to primvar mappings.
      */
     void SetChannelPrimvarMappingDefaults();
@@ -338,6 +350,7 @@ public:
 #ifdef USD_CURVES_SUPPORTED
         fnIdGetAnimationType, fnIdSetAnimationType,
 #endif
+        fnIdGetExportSmoothingGroups, fnIdSetExportSmoothingGroups,
     };
 
     enum
@@ -381,6 +394,7 @@ public:
         PROP_FNS(fnIdGetUpAxis, GetUpAxis, fnIdSetUpAxis, SetUpAxis, TYPE_ENUM);
         PROP_FNS(fnIdGetBakeObjectOffsetTransform, GetBakeObjectOffsetTransform, fnIdSetBakeObjectOffsetTransform, SetBakeObjectOffsetTransform, TYPE_BOOL);
         PROP_FNS(fnIdGetPreserveEdgeOrientation, GetPreserveEdgeOrientation, fnIdSetPreserveEdgeOrientation, SetPreserveEdgeOrientation, TYPE_BOOL);
+        PROP_FNS(fnIdGetExportSmoothingGroups, GetExportSmoothingGroups, fnIdSetExportSmoothingGroups, SetExportSmoothingGroups, TYPE_BOOL);
         PROP_FNS(fnIdGetTimeMode, GetTimeMode, fnIdSetTimeMode, SetTimeMode, TYPE_ENUM);
 #ifdef USD_CURVES_SUPPORTED
         PROP_FNS(fnIdGetAnimationType, GetAnimationType, fnIdSetAnimationType, SetAnimationType, TYPE_ENUM);

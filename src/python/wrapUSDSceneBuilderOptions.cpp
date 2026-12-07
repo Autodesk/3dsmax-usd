@@ -127,6 +127,17 @@ void USDSceneBuilderOptionsWrapper::SetPreserveEdgeOrientation(bool preserveEdge
     SetMeshConversionOptions(meshConversionOptions);
 }
 
+bool USDSceneBuilderOptionsWrapper::GetExportSmoothingGroups() const
+{
+    return GetMeshConversionOptions().GetExportSmoothingGroups();
+}
+void USDSceneBuilderOptionsWrapper::SetExportSmoothingGroups(bool exportSmoothingGroups)
+{
+    auto meshConversionOptions = GetMeshConversionOptions();
+    meshConversionOptions.SetExportSmoothingGroups(exportSmoothingGroups);
+    SetMeshConversionOptions(meshConversionOptions);
+}
+
 std::string USDSceneBuilderOptionsWrapper::GetLogPath() const
 {
     return GetLogOptions().path.u8string();
@@ -665,6 +676,16 @@ void wrapUsdSceneBuilderOptions()
             &USDSceneBuilderOptionsWrapper::SetPreserveEdgeOrientation,
             (pyboost::args("self", "preserveEdgeOrientation")),
             "Sets whether or not to preserve max edge orientation.")
+        .def(
+            "GetExportSmoothingGroups",
+            &USDSceneBuilderOptionsWrapper::GetExportSmoothingGroups,
+            (pyboost::arg("self")),
+            "Gets whether or not face smoothing groups are exported.")
+        .def(
+            "SetExportSmoothingGroups",
+            &USDSceneBuilderOptionsWrapper::SetExportSmoothingGroups,
+            (pyboost::args("self", "exportSmoothingGroups")),
+            "Sets whether or not face smoothing groups are exported.")
         .def(
             "GetRootPrimPath",
             &MaxUsd::USDSceneBuilderOptions::GetRootPrimPath,

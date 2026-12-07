@@ -25,6 +25,7 @@ PXR_NAMESPACE_OPEN_SCOPE
 	(meshFormat) \
 	(bakeObjectOffsetTransform) \
 	(preserveEdgeOrientation) \
+	(exportSmoothingGroups) \
 	(channelToPrimvarConfig) \
 	(primvarLayoutInference)
 // clang-format on
@@ -178,6 +179,18 @@ public:
      * \return True if we should preserve the edge orientation, false otherwise.
      */
     MaxUSDAPI bool GetPreserveEdgeOrientation() const;
+
+    /**
+     * \brief  Sets whether or not to export the faces' smoothing groups as a primvar.
+     * \param exportSmoothingGroups True if we should export smoothing groups, false otherwise.
+     */
+    MaxUSDAPI void SetExportSmoothingGroups(bool exportSmoothingGroups);
+
+    /**
+     * \brief Gets whether or not to export the faces' smoothing groups as a primvar.
+     * \return True if we should export smoothing groups, false otherwise.
+     */
+    MaxUSDAPI bool GetExportSmoothingGroups() const;
 
     /**
      * \brief Configures a channel to primvar mapping. The specified channel will be exported using the given
