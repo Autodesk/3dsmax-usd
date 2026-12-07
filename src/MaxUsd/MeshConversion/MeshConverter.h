@@ -179,6 +179,20 @@ protected:
         pxr::UsdTimeCode        timeCode = pxr::UsdTimeCode::Default());
 
     /**
+     * \brief Applies the USD smoothing group primvar (maxUsd:smoothingGroups) to the faces of the
+     * given MNMesh. The primvar must be uniform, of uint[] or int[] type, and hold one value per
+     * USD face. USD faces with fewer than 3 vertices, which are not imported, are skipped. An
+     * invalid primvar is reported with a warning and leaves the mesh untouched.
+     * \param mesh The USD mesh from which to read the smoothing groups.
+     * \param maxMesh The max mesh where to apply the smoothing groups.
+     * \param timeCode The time code at which to get the smoothing groups.
+     */
+    static void ApplyUSDSmoothingGroups(
+        const pxr::UsdGeomMesh& mesh,
+        MNMesh&                 maxMesh,
+        const pxr::UsdTimeCode& timeCode);
+
+    /**
      * \brief Applies a MNmesh's normals to a usd mesh.
      * \param maxMesh The max mesh from which to fetch the normals.
      * \param mesh The usd mesh where to apply the normals.

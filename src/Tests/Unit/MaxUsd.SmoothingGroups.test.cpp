@@ -23,6 +23,8 @@
 #include <MaxUsd/MeshConversion/PrimvarMappingOptions.h>
 #include <pxr/usd/usdGeom/primvarsAPI.h>
 
+#include <limits>
+
 namespace {
 
 // Exports with the given options at the given time and returns the USD mesh at /mesh.
@@ -71,6 +73,51 @@ MNMesh CreateConcaveQuad()
 }
 
 const std::vector<DWORD> polyMasks = { 1, 2, 4, 3, 0x80000000, 0 };
+
+// Defines /mesh with the given topology.
+pxr::UsdGeomMesh AuthorMesh(const pxr::UsdStageRefPtr& stage,
+	const pxr::VtVec3fArray& points, const pxr::VtIntArray& counts, const pxr::VtIntArray& indices)
+{
+	auto mesh = pxr::UsdGeomMesh::Define(stage, pxr::SdfPath("/mesh"));
+	mesh.CreatePointsAttr().Set(points);
+	mesh.CreateFaceVertexCountsAttr().Set(counts);
+	mesh.CreateFaceVertexIndicesAttr().Set(indices);
+	return mesh;
+}
+
+// Defines /mesh as two triangles sharing an edge.
+pxr::UsdGeomMesh AuthorTwoTriangles(const pxr::UsdStageRefPtr& stage)
+{
+	return AuthorMesh(stage,
+		{ { 0.f, 0.f, 0.f }, { 1.f, 0.f, 0.f }, { 1.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } },
+		{ 3, 3 }, { 0, 1, 2, 0, 2, 3 });
+}
+
+// Creates the smoothing group primvar on the mesh with the given type and interpolation.
+pxr::UsdGeomPrimvar CreateSmGroupPrimvar(const pxr::UsdGeomMesh& mesh,
+	const pxr::SdfValueTypeName& type, const pxr::TfToken& interpolation)
+{
+	return pxr::UsdGeomPrimvarsAPI(mesh).CreatePrimvar(pxr::MaxUsdPrimvarTokens->smoothingGroups, type, interpolation);
+}
+
+// Imports the USD mesh into `maxMesh` with default primvar mapping options.
+void Import(const pxr::UsdGeomMesh& usdMesh, MNMesh& maxMesh)
+{
+	MaxUsd::MeshConverter converter;
+	std::map<int, std::string> channelNames;
+	converter.ConvertToMNMesh(usdMesh, maxMesh, MaxUsd::PrimvarMappingOptions{}, channelNames);
+}
+
+// A cube with the poly masks assigned, one per face.
+MNMesh CreateMaskedCube()
+{
+	MNMesh cube = TestUtils::CreateCube(false);
+	for (int i = 0; i < 6; ++i)
+	{
+		cube.F(i)->smGroup = polyMasks[i];
+	}
+	return cube;
+}
 
 } // namespace
 
@@ -183,7 +230,7 @@ TEST(SmoothingGroupsTest, AnimatedAllZeroIsAuthored)
 
 	std::vector<double> times;
 	ASSERT_TRUE(pv.GetAttr().GetTimeSamples(&times));
-	ASSERT_EQ(times.size(), 1);
+	ASSERT_EQ(times.size(), 1u);
 	EXPECT_EQ(times[0], 1.0);
 }
 
@@ -200,7 +247,7 @@ TEST(SmoothingGroupsTest, SplitFacesKeepMask)
 
 		pxr::VtIntArray faceVertexCount;
 		usdMesh.GetFaceVertexCountsAttr().Get(&faceVertexCount);
-		EXPECT_EQ(faceVertexCount.size(), 2);
+		EXPECT_EQ(faceVertexCount.size(), 2u);
 
 		const auto pv = SmGroupPrimvar(usdMesh);
 		ASSERT_TRUE(pv.IsDefined());
@@ -231,5 +278,173 @@ TEST(SmoothingGroupsTest, SplitFacesKeepMask)
 		{
 			EXPECT_EQ(values[i], 5u) << "face " << i;
 		}
+	}
+}
+
+TEST(SmoothingGroupsTest, RoundTripPolyMesh)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	MNMesh cube = CreateMaskedCube();
+	ASSERT_EQ(cube.numf, 6);
+
+	MaxUsd::MeshFacade facade{ &cube };
+	const auto usdMesh = Export(facade, stage, NoNormalsOptions());
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), 6);
+	for (int i = 0; i < 6; ++i)
+	{
+		EXPECT_EQ(reimported.F(i)->smGroup, polyMasks[i]) << "face " << i;
+	}
+}
+
+TEST(SmoothingGroupsTest, RoundTripWithNormals)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	MNMesh cube = CreateMaskedCube();
+
+	MaxUsd::MaxMeshConversionOptions options;
+	options.SetNormalsMode(MaxUsd::MaxMeshConversionOptions::NormalsMode::AsPrimvar);
+	MaxUsd::MeshFacade facade{ &cube };
+	const auto usdMesh = Export(facade, stage, options);
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), 6);
+	for (int i = 0; i < 6; ++i)
+	{
+		EXPECT_EQ(reimported.F(i)->smGroup, polyMasks[i]) << "face " << i;
+	}
+	// Explicit normals are still imported.
+	EXPECT_NE(reimported.GetSpecifiedNormals(), nullptr);
+}
+
+TEST(SmoothingGroupsTest, ImportWithoutPrimvar)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	MNMesh cube = CreateMaskedCube();
+
+	auto options = NoNormalsOptions();
+	options.SetExportSmoothingGroups(false);
+	MaxUsd::MeshFacade facade{ &cube };
+	const auto usdMesh = Export(facade, stage, options);
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), 6);
+	for (int i = 0; i < reimported.FNum(); ++i)
+	{
+		EXPECT_EQ(reimported.F(i)->smGroup, 0u) << "face " << i;
+	}
+}
+
+TEST(SmoothingGroupsTest, ImportSkipsDegenerateFaces)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	const auto usdMesh = AuthorMesh(stage,
+		{ { 0.f, 0.f, 0.f }, { 1.f, 0.f, 0.f }, { 1.f, 1.f, 0.f }, { 2.f, 0.f, 0.f }, { 2.f, 1.f, 0.f } },
+		{ 3, 2, 3 }, { 0, 1, 2, 0, 1, 2, 3, 4 });
+	CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->UIntArray, pxr::UsdGeomTokens->uniform)
+		.Set(pxr::VtUIntArray({ 7, 9, 11 }));
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), 2);
+	EXPECT_EQ(reimported.F(0)->smGroup, 7u);
+	EXPECT_EQ(reimported.F(1)->smGroup, 11u);
+}
+
+TEST(SmoothingGroupsTest, ImportIndexedPrimvar)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	const auto usdMesh = AuthorTwoTriangles(stage);
+	auto pv = CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->UIntArray, pxr::UsdGeomTokens->uniform);
+	pv.Set(pxr::VtUIntArray({ 8, 16 }));
+	pv.SetIndices(pxr::VtIntArray({ 1, 0 }));
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), 2);
+	EXPECT_EQ(reimported.F(0)->smGroup, 16u);
+	EXPECT_EQ(reimported.F(1)->smGroup, 8u);
+}
+
+TEST(SmoothingGroupsTest, ImportIntArrayPrimvar)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	const auto usdMesh = AuthorTwoTriangles(stage);
+	CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->IntArray, pxr::UsdGeomTokens->uniform)
+		.Set(pxr::VtIntArray({ 3, std::numeric_limits<int>::min() }));
+
+	MNMesh reimported;
+	Import(usdMesh, reimported);
+	ASSERT_EQ(reimported.FNum(), 2);
+	EXPECT_EQ(reimported.F(0)->smGroup, 3u);
+	EXPECT_EQ(reimported.F(1)->smGroup, 0x80000000u);
+}
+
+TEST(SmoothingGroupsTest, ImportRejectsBadPrimvar)
+{
+	const auto expectNoGroups = [](const pxr::UsdGeomMesh& usdMesh, const char* label) {
+		MNMesh reimported;
+		Import(usdMesh, reimported);
+		ASSERT_EQ(reimported.FNum(), 2) << label;
+		EXPECT_EQ(reimported.F(0)->smGroup, 0u) << label;
+		EXPECT_EQ(reimported.F(1)->smGroup, 0u) << label;
+	};
+
+	// (a) Length mismatch.
+	{
+		const auto stage = pxr::UsdStage::CreateInMemory();
+		const auto usdMesh = AuthorTwoTriangles(stage);
+		CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->UIntArray, pxr::UsdGeomTokens->uniform)
+			.Set(pxr::VtUIntArray({ 1, 2, 4 }));
+		expectNoGroups(usdMesh, "length mismatch");
+	}
+
+	// (b) Wrong interpolation.
+	{
+		const auto stage = pxr::UsdStage::CreateInMemory();
+		const auto usdMesh = AuthorTwoTriangles(stage);
+		CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->UIntArray, pxr::UsdGeomTokens->vertex)
+			.Set(pxr::VtUIntArray({ 1, 2 }));
+		expectNoGroups(usdMesh, "vertex interpolation");
+	}
+
+	// (c) Unsupported type.
+	{
+		const auto stage = pxr::UsdStage::CreateInMemory();
+		const auto usdMesh = AuthorTwoTriangles(stage);
+		CreateSmGroupPrimvar(usdMesh, pxr::SdfValueTypeNames->FloatArray, pxr::UsdGeomTokens->uniform)
+			.Set(pxr::VtFloatArray({ 1.f, 2.f }));
+		expectNoGroups(usdMesh, "float array");
+	}
+}
+
+TEST(SmoothingGroupsTest, NotImportedAsMapChannel)
+{
+	const auto stage = pxr::UsdStage::CreateInMemory();
+	MNMesh cube = CreateMaskedCube();
+
+	MaxUsd::MeshFacade facade{ &cube };
+	const auto usdMesh = Export(facade, stage, NoNormalsOptions());
+	ASSERT_TRUE(SmGroupPrimvar(usdMesh).IsDefined());
+
+	MaxUsd::PrimvarMappingOptions opts;
+	opts.SetImportUnmappedPrimvars(true);
+	MaxUsd::MeshConverter converter;
+	MNMesh reimported;
+	std::map<int, std::string> channelNames;
+	converter.ConvertToMNMesh(usdMesh, reimported, opts, channelNames);
+
+	for (const auto& entry : channelNames)
+	{
+		EXPECT_NE(entry.second, "maxUsd:smoothingGroups") << "channel " << entry.first;
+	}
+	ASSERT_EQ(reimported.FNum(), 6);
+	for (int i = 0; i < 6; ++i)
+	{
+		EXPECT_EQ(reimported.F(i)->smGroup, polyMasks[i]) << "face " << i;
 	}
 }

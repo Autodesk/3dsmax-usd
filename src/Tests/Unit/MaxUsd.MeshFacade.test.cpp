@@ -237,7 +237,7 @@ TEST(MeshFacadeTest, FaceSmoothingGroup)
 	EXPECT_EQ(6u, triFacade.FaceSmoothingGroup(0));
 	EXPECT_EQ(0x80000000u, triFacade.FaceSmoothingGroup(1));
 
-	EXPECT_EQ("max:smoothingGroups", pxr::MaxUsdPrimvarTokens->smoothingGroups.GetString());
+	EXPECT_EQ("maxUsd:smoothingGroups", pxr::MaxUsdPrimvarTokens->smoothingGroups.GetString());
 }
 
 TEST(MeshFacadeTest, LoadNormals_Specified_Mesh)
