@@ -73,6 +73,7 @@ class TestOptionsSerialization(unittest.TestCase):
         pyOpt.SetChannelPrimvarAutoExpandType(1, True)
         pyOpt.SetBakeObjectOffsetTransform(False)
         pyOpt.SetPreserveEdgeOrientation(True)
+        pyOpt.SetExportSmoothingGroups(False)
         pyOpt.SetMeshFormat(maxUsd.MeshFormat.PolyMesh)
         pyOpt.SetNormalsMode(maxUsd.NormalsMode.AsAttribute)
         
@@ -126,6 +127,7 @@ class TestOptionsSerialization(unittest.TestCase):
         self.assertTrue(pyOptLoaded.GetChannelPrimvarAutoExpandType(1))
         self.assertEqual(maxUsd.MeshFormat.PolyMesh, pyOptLoaded.GetMeshFormat())
         self.assertEqual(maxUsd.NormalsMode.AsAttribute, pyOptLoaded.GetNormalsMode())
+        self.assertFalse(pyOptLoaded.GetExportSmoothingGroups())
         self.assertEqual(maxUsd.TimeMode.AnimationRange, pyOptLoaded.GetTimeMode())
         self.assertEqual(10, pyOptLoaded.GetStartFrame())
         self.assertEqual(10, pyOptLoaded.GetEndFrame())

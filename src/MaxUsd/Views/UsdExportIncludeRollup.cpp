@@ -58,6 +58,8 @@ UsdExportIncludeRollup::UsdExportIncludeRollup(
         buildOptions.GetMeshConversionOptions().GetPreserveEdgeOrientation());
     ui->BakeOffsetTransformCheckBox->setChecked(
         buildOptions.GetMeshConversionOptions().GetBakeObjectOffsetTransform());
+    ui->SmoothingGroupsCheckBox->setChecked(
+        buildOptions.GetMeshConversionOptions().GetExportSmoothingGroups());
 
     QStandardItemModel* normalsModel
         = dynamic_cast<QStandardItemModel*>(ui->NormalsComboBox->model());
@@ -132,6 +134,7 @@ void UsdExportIncludeRollup::on_GeometryGroupBox_toggled(bool state)
     ui->MeshFormatComboBox->setEnabled(state);
     ui->PreserveEdgeOrientationCheckBox->setEnabled(state);
     ui->BakeOffsetTransformCheckBox->setEnabled(state);
+    ui->SmoothingGroupsCheckBox->setEnabled(state);
     ui->NormalsLabel->setEnabled(state);
     ui->NormalsComboBox->setEnabled(state);
     ui->VertexChannelsLabel->setEnabled(state);
@@ -157,6 +160,13 @@ void UsdExportIncludeRollup::on_BakeOffsetTransformCheckBox_stateChanged(int sta
 {
     auto meshOptions = buildOptions.GetMeshConversionOptions();
     meshOptions.SetBakeObjectOffsetTransform(state == Qt::Checked);
+    buildOptions.SetMeshConversionOptions(meshOptions);
+}
+
+void UsdExportIncludeRollup::on_SmoothingGroupsCheckBox_stateChanged(int state)
+{
+    auto meshOptions = buildOptions.GetMeshConversionOptions();
+    meshOptions.SetExportSmoothingGroups(state == Qt::Checked);
     buildOptions.SetMeshConversionOptions(meshOptions);
 }
 

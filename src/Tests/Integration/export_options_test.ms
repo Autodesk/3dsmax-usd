@@ -83,6 +83,7 @@ struct export_options_test
         assert_equal ((GetDir #temp) + "\\MaxUsdExport.log") uiExportOptions.LogPath message:"The LogPath property was not properly initialized."
         assert_equal #off uiExportOptions.LogLevel message:"The LogLevel property was not properly initialized."
         assert_false uiExportOptions.PreserveEdgeOrientation message:"The PreserveEdgeOrientation property was not properly initialized to default (false)."
+        assert_true uiExportOptions.ExportSmoothingGroups message:"The ExportSmoothingGroups property was not properly initialized to default (true)."
         assert_equal #asPrimvar uiExportOptions.Normals message:"Normals property was not properly initialized to defaults (#asPrimvar)."
         assert_equal #fromScene uiExportOptions.MeshFormat message:"MeshFormat property was not properly initialized to defaults (#fromScene)."
         assert_equal #current uiExportOptions.TimeMode message:"The TimeMode property was not properly initialized to defaults (#current)."
@@ -139,6 +140,7 @@ struct export_options_test
         exportOptions.LogLevel = #info
         exportOptions.LogPath = (output_prefix + "log_path.txt")
         exportOptions.PreserveEdgeOrientation = true
+        exportOptions.ExportSmoothingGroups = false
         exportOptions.Normals = #none
         exportOptions.MeshFormat = #triMesh
         exportOptions.TimeMode = #explicit
@@ -193,6 +195,7 @@ struct export_options_test
         assert_equal (output_prefix + "log_path.txt") uiExportOptions.LogPath message:"The LogPath property was not properly set."
         assert_equal #info uiExportOptions.LogLevel message:"The LogLevel property was not properly set."
         assert_true uiExportOptions.PreserveEdgeOrientation message:"The PreserveEdgeOrientation property was not properly set to true."
+        assert_false uiExportOptions.ExportSmoothingGroups message:"The ExportSmoothingGroups property was not properly set to false."
         assert_equal #none uiExportOptions.Normals message:"The Normals property was not properly set to #none."
         assert_equal #triMesh uiExportOptions.MeshFormat message:"The MeshFormat property was not properly set to #triMesh."
         assert_equal #explicit uiExportOptions.TimeMode message:"The TimeMode property was not properly set to #explicit."
@@ -250,6 +253,7 @@ struct export_options_test
         assert_equal ((GetDir #temp) + "\\MaxUsdExport.log") uiExportOptions.LogPath message:"The LogPath property was not properly reset."
         assert_equal #off uiExportOptions.LogLevel message:"The LogLevel property was not properly reset."
         assert_false uiExportOptions.PreserveEdgeOrientation message:"The PreserveEdgeOrientation property was not properly reset to default (false)."
+        assert_true uiExportOptions.ExportSmoothingGroups message:"The ExportSmoothingGroups property was not properly reset to default (true)."
         assert_equal #asPrimvar uiExportOptions.Normals message:"Normals property was not properly reset to defaults (#asPrimvar)."
         assert_equal #fromScene uiExportOptions.MeshFormat message:"MeshFormat property was not properly reset to defaults (#fromScene)."
         assert_equal #current uiExportOptions.TimeMode message:"The TimeMode property was not properly reset to defaults (#current)."
@@ -754,6 +758,64 @@ struct export_options_test
         -- Reimport to make sure we get a plane with more faces (some triangulation occurred)
         USDImporter.ImportFile exportPath
         assert_equal 59 $objects[1].numfaces message:"Unexpected numfaces count with PreserveEdgeOrientation = true"
+    ),
+
+    function test_export_smoothing_groups_option = (
+        -- One smoothing group mask per face of the box. Includes a face using several groups (3),
+        -- a face using only group 32 (bit 31, a negative signed 32-bit MAXScript integer) and a
+        -- face without any group.
+        local masks = #(1, 2, 4, 3, (bit.shift 1 31), 0)
+
+        function createSmoothedBox masks = (
+            local polyBox = convertToPoly(Box name:"smoothedBox")
+            assert_equal masks.count polyBox.numfaces message:"The test box should have one face per smoothing group mask."
+            for i = 1 to masks.count do (
+                polyop.setFaceSmoothGroup polyBox i masks[i]
+            )
+            for i = 1 to masks.count do (
+                assert_equal masks[i] (polyop.getFaceSmoothGroup polyBox i) message:("Could not setup the smoothing group of face " + i as string + " on the test box.")
+            )
+            polyBox
+        )
+
+        local exportOptions = USDExporter.CreateOptions()
+        exportOptions.FileFormat = #ascii
+        exportOptions.RootPrimPath = "/"
+        exportOptions.PreserveEdgeOrientation = false
+
+        -- Export with smoothing groups and import back, the masks should be restored as is.
+        createSmoothedBox masks
+        local exportPath = output_prefix + "export_smoothing_groups_on.usda"
+        exportOptions.ExportSmoothingGroups = true
+        assert_true exportOptions.ExportSmoothingGroups message:"ExportSmoothingGroups property could not be set to true."
+        USDExporter.ExportFile exportPath exportOptions:exportOptions
+
+        quickReset()
+
+        USDImporter.ImportFile exportPath
+        local imported = $objects[1]
+        assert_equal masks.count imported.numfaces message:"Unexpected numfaces count on the imported box with ExportSmoothingGroups = true."
+        for i = 1 to masks.count do (
+            assert_equal masks[i] (polyop.getFaceSmoothGroup imported i) message:("Unexpected smoothing group on face " + i as string + " with ExportSmoothingGroups = true.")
+        )
+
+        quickReset()
+
+        -- Export without smoothing groups and import back, no face should have a smoothing group.
+        createSmoothedBox masks
+        exportPath = output_prefix + "export_smoothing_groups_off.usda"
+        exportOptions.ExportSmoothingGroups = false
+        assert_false exportOptions.ExportSmoothingGroups message:"ExportSmoothingGroups property could not be set to false."
+        USDExporter.ExportFile exportPath exportOptions:exportOptions
+
+        quickReset()
+
+        USDImporter.ImportFile exportPath
+        imported = $objects[1]
+        assert_equal masks.count imported.numfaces message:"Unexpected numfaces count on the imported box with ExportSmoothingGroups = false."
+        for i = 1 to masks.count do (
+            assert_equal 0 (polyop.getFaceSmoothGroup imported i) message:("Face " + i as string + " should not have a smoothing group with ExportSmoothingGroups = false.")
+        )
     ),
     
     function test_up_axis_option = (
@@ -1976,6 +2038,7 @@ struct export_options_test
         test_mtl_layer_path,
         test_log_options,
         test_preserve_edge_orientation_option,
+        test_export_smoothing_groups_option,
         test_no_file_extension,
         test_file_extension_uppercase,
         test_normals_option,
