@@ -196,6 +196,19 @@
         </property>
        </widget>
       </item>
+      <item row="7" column="1" colspan="2">
+       <widget class="QCheckBox" name="ObjectColorAsDisplayColorCheckBox">
+        <property name="toolTip">
+         <string>If selected, meshes without vertex color export their object color as a constant displayColor. If cleared, these meshes export no displayColor.</string>
+        </property>
+        <property name="text">
+         <string>Object Color as displayColor</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>

@@ -226,8 +226,11 @@ pxr::UsdGeomMesh MeshConverter::ConvertToUSDMesh(
         }
 
         {
-            // If the displayColor is not already authored, set it to the wireColor.
-            if (!usdMesh.GetDisplayColorAttr().IsAuthored()) {
+            // If the displayColor is not already authored, set it to the wireColor. This is
+            // optional: a consumer can then tell a mesh without vertex color (no displayColor)
+            // from a mesh with a uniform vertex color (a constant displayColor).
+            if (options.GetExportObjectColorAsDisplayColor()
+                && !usdMesh.GetDisplayColorAttr().IsAuthored()) {
                 Color             wireColor(node->GetWireColor());
                 pxr::VtVec3fArray usdDisplayColor
                     = { pxr::GfVec3f(wireColor.r, wireColor.g, wireColor.b) };

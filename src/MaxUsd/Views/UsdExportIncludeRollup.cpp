@@ -58,6 +58,8 @@ UsdExportIncludeRollup::UsdExportIncludeRollup(
         buildOptions.GetMeshConversionOptions().GetPreserveEdgeOrientation());
     ui->BakeOffsetTransformCheckBox->setChecked(
         buildOptions.GetMeshConversionOptions().GetBakeObjectOffsetTransform());
+    ui->ObjectColorAsDisplayColorCheckBox->setChecked(
+        buildOptions.GetMeshConversionOptions().GetExportObjectColorAsDisplayColor());
 
     QStandardItemModel* normalsModel
         = dynamic_cast<QStandardItemModel*>(ui->NormalsComboBox->model());
@@ -136,6 +138,7 @@ void UsdExportIncludeRollup::on_GeometryGroupBox_toggled(bool state)
     ui->NormalsComboBox->setEnabled(state);
     ui->VertexChannelsLabel->setEnabled(state);
     ui->VertexChannelsComboBox->setEnabled(state);
+    ui->ObjectColorAsDisplayColorCheckBox->setEnabled(state);
 }
 
 void UsdExportIncludeRollup::on_MeshFormatComboBox_currentIndexChanged(int index)
@@ -157,6 +160,13 @@ void UsdExportIncludeRollup::on_BakeOffsetTransformCheckBox_stateChanged(int sta
 {
     auto meshOptions = buildOptions.GetMeshConversionOptions();
     meshOptions.SetBakeObjectOffsetTransform(state == Qt::Checked);
+    buildOptions.SetMeshConversionOptions(meshOptions);
+}
+
+void UsdExportIncludeRollup::on_ObjectColorAsDisplayColorCheckBox_stateChanged(int state)
+{
+    auto meshOptions = buildOptions.GetMeshConversionOptions();
+    meshOptions.SetExportObjectColorAsDisplayColor(state == Qt::Checked);
     buildOptions.SetMeshConversionOptions(meshOptions);
 }
 

@@ -25,6 +25,7 @@ PXR_NAMESPACE_OPEN_SCOPE
 	(meshFormat) \
 	(bakeObjectOffsetTransform) \
 	(preserveEdgeOrientation) \
+	(exportObjectColorAsDisplayColor) \
 	(channelToPrimvarConfig) \
 	(primvarLayoutInference)
 // clang-format on
@@ -178,6 +179,20 @@ public:
      * \return True if we should preserve the edge orientation, false otherwise.
      */
     MaxUSDAPI bool GetPreserveEdgeOrientation() const;
+
+    /**
+     * \brief Sets whether or not the object color (wire color) is exported as the displayColor of
+     * meshes that have no displayColor from a channel (e.g. no vertex color).
+     * \param exportObjectColor True to export the object color, false otherwise.
+     */
+    MaxUSDAPI void SetExportObjectColorAsDisplayColor(bool exportObjectColor);
+
+    /**
+     * \brief Gets whether or not the object color (wire color) is exported as the displayColor of
+     * meshes that have no displayColor from a channel (e.g. no vertex color).
+     * \return True if the object color is exported, false otherwise.
+     */
+    MaxUSDAPI bool GetExportObjectColorAsDisplayColor() const;
 
     /**
      * \brief Configures a channel to primvar mapping. The specified channel will be exported using the given

@@ -79,6 +79,7 @@ FPInterfaceDesc IUSDExportOptionsDesc(
 	IUSDExportOptions::fnIdGetUpAxis, IUSDExportOptions::fnIdSetUpAxis, _T("UpAxis"), 0, TYPE_ENUM, IUSDExportOptions::eIdUpAxis,
 	IUSDExportOptions::fnIdGetBakeObjectOffsetTransform, IUSDExportOptions::fnIdSetBakeObjectOffsetTransform, _T("BakeObjectOffsetTransform"), 0, TYPE_BOOL,
 	IUSDExportOptions::fnIdGetPreserveEdgeOrientation, IUSDExportOptions::fnIdSetPreserveEdgeOrientation, _T("PreserveEdgeOrientation"), 0, TYPE_BOOL,
+	IUSDExportOptions::fnIdGetExportObjectColorAsDisplayColor, IUSDExportOptions::fnIdSetExportObjectColorAsDisplayColor, _T("ExportObjectColorAsDisplayColor"), 0, TYPE_BOOL,
 	IUSDExportOptions::fnIdGetRootPrimPath, IUSDExportOptions::fnIdSetRootPrimPath, _T("RootPrimPath"), FP_NO_REDRAW, TYPE_STRING,
 	IUSDExportOptions::fnIdGetBonesPrimName, IUSDExportOptions::fnIdSetBonesPrimName, _T("BonesPrimName"), FP_NO_REDRAW, TYPE_STRING,
 	IUSDExportOptions::fnIdGetAnimationsPrimName, IUSDExportOptions::fnIdSetAnimationsPrimName, _T("AnimationsPrimName"), FP_NO_REDRAW, TYPE_STRING,
@@ -264,6 +265,18 @@ void IUSDExportOptions::SetPreserveEdgeOrientation(bool preserve)
 {
     auto meshConversionOptions = GetMeshConversionOptions();
     meshConversionOptions.SetPreserveEdgeOrientation(preserve);
+    SetMeshConversionOptions(meshConversionOptions);
+}
+
+bool IUSDExportOptions::GetExportObjectColorAsDisplayColor() const
+{
+    return GetMeshConversionOptions().GetExportObjectColorAsDisplayColor();
+}
+
+void IUSDExportOptions::SetExportObjectColorAsDisplayColor(bool exportObjectColor)
+{
+    auto meshConversionOptions = GetMeshConversionOptions();
+    meshConversionOptions.SetExportObjectColorAsDisplayColor(exportObjectColor);
     SetMeshConversionOptions(meshConversionOptions);
 }
 

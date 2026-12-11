@@ -104,6 +104,20 @@ public:
     void SetPreserveEdgeOrientation(bool preserveEdgeOrientation);
 
     /**
+     * \brief Gets whether or not the object color is exported as the displayColor of meshes
+     * without vertex color.
+     * \return True if exporting the object color, false otherwise.
+     */
+    bool GetExportObjectColorAsDisplayColor() const;
+
+    /**
+     * \brief Sets whether or not the object color is exported as the displayColor of meshes
+     * without vertex color.
+     * \param exportObjectColor True to export the object color, false otherwise.
+     */
+    void SetExportObjectColorAsDisplayColor(bool exportObjectColor);
+
+    /**
      * \brief Returns the export log path.
      * \return the log's path.
      */

@@ -127,6 +127,17 @@ void USDSceneBuilderOptionsWrapper::SetPreserveEdgeOrientation(bool preserveEdge
     SetMeshConversionOptions(meshConversionOptions);
 }
 
+bool USDSceneBuilderOptionsWrapper::GetExportObjectColorAsDisplayColor() const
+{
+    return GetMeshConversionOptions().GetExportObjectColorAsDisplayColor();
+}
+void USDSceneBuilderOptionsWrapper::SetExportObjectColorAsDisplayColor(bool exportObjectColor)
+{
+    auto meshConversionOptions = GetMeshConversionOptions();
+    meshConversionOptions.SetExportObjectColorAsDisplayColor(exportObjectColor);
+    SetMeshConversionOptions(meshConversionOptions);
+}
+
 std::string USDSceneBuilderOptionsWrapper::GetLogPath() const
 {
     return GetLogOptions().path.u8string();
@@ -665,6 +676,18 @@ void wrapUsdSceneBuilderOptions()
             &USDSceneBuilderOptionsWrapper::SetPreserveEdgeOrientation,
             (pyboost::args("self", "preserveEdgeOrientation")),
             "Sets whether or not to preserve max edge orientation.")
+        .def(
+            "GetExportObjectColorAsDisplayColor",
+            &USDSceneBuilderOptionsWrapper::GetExportObjectColorAsDisplayColor,
+            (pyboost::arg("self")),
+            "Gets whether or not the object color is exported as the displayColor of meshes "
+            "without vertex color.")
+        .def(
+            "SetExportObjectColorAsDisplayColor",
+            &USDSceneBuilderOptionsWrapper::SetExportObjectColorAsDisplayColor,
+            (pyboost::args("self", "exportObjectColor")),
+            "Sets whether or not the object color is exported as the displayColor of meshes "
+            "without vertex color.")
         .def(
             "GetRootPrimPath",
             &MaxUsd::USDSceneBuilderOptions::GetRootPrimPath,
