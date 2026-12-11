@@ -83,6 +83,7 @@ struct export_options_test
         assert_equal ((GetDir #temp) + "\\MaxUsdExport.log") uiExportOptions.LogPath message:"The LogPath property was not properly initialized."
         assert_equal #off uiExportOptions.LogLevel message:"The LogLevel property was not properly initialized."
         assert_false uiExportOptions.PreserveEdgeOrientation message:"The PreserveEdgeOrientation property was not properly initialized to default (false)."
+        assert_true uiExportOptions.ExportObjectColorAsDisplayColor message:"The ExportObjectColorAsDisplayColor property was not properly initialized to default (true)."
         assert_equal #asPrimvar uiExportOptions.Normals message:"Normals property was not properly initialized to defaults (#asPrimvar)."
         assert_equal #fromScene uiExportOptions.MeshFormat message:"MeshFormat property was not properly initialized to defaults (#fromScene)."
         assert_equal #current uiExportOptions.TimeMode message:"The TimeMode property was not properly initialized to defaults (#current)."
@@ -139,6 +140,7 @@ struct export_options_test
         exportOptions.LogLevel = #info
         exportOptions.LogPath = (output_prefix + "log_path.txt")
         exportOptions.PreserveEdgeOrientation = true
+        exportOptions.ExportObjectColorAsDisplayColor = false
         exportOptions.Normals = #none
         exportOptions.MeshFormat = #triMesh
         exportOptions.TimeMode = #explicit
@@ -193,6 +195,7 @@ struct export_options_test
         assert_equal (output_prefix + "log_path.txt") uiExportOptions.LogPath message:"The LogPath property was not properly set."
         assert_equal #info uiExportOptions.LogLevel message:"The LogLevel property was not properly set."
         assert_true uiExportOptions.PreserveEdgeOrientation message:"The PreserveEdgeOrientation property was not properly set to true."
+        assert_false uiExportOptions.ExportObjectColorAsDisplayColor message:"The ExportObjectColorAsDisplayColor property was not properly set to false."
         assert_equal #none uiExportOptions.Normals message:"The Normals property was not properly set to #none."
         assert_equal #triMesh uiExportOptions.MeshFormat message:"The MeshFormat property was not properly set to #triMesh."
         assert_equal #explicit uiExportOptions.TimeMode message:"The TimeMode property was not properly set to #explicit."
@@ -250,6 +253,7 @@ struct export_options_test
         assert_equal ((GetDir #temp) + "\\MaxUsdExport.log") uiExportOptions.LogPath message:"The LogPath property was not properly reset."
         assert_equal #off uiExportOptions.LogLevel message:"The LogLevel property was not properly reset."
         assert_false uiExportOptions.PreserveEdgeOrientation message:"The PreserveEdgeOrientation property was not properly reset to default (false)."
+        assert_true uiExportOptions.ExportObjectColorAsDisplayColor message:"The ExportObjectColorAsDisplayColor property was not properly reset to default (true)."
         assert_equal #asPrimvar uiExportOptions.Normals message:"Normals property was not properly reset to defaults (#asPrimvar)."
         assert_equal #fromScene uiExportOptions.MeshFormat message:"MeshFormat property was not properly reset to defaults (#fromScene)."
         assert_equal #current uiExportOptions.TimeMode message:"The TimeMode property was not properly reset to defaults (#current)."
@@ -754,6 +758,84 @@ struct export_options_test
         -- Reimport to make sure we get a plane with more faces (some triangulation occurred)
         USDImporter.ImportFile exportPath
         assert_equal 59 $objects[1].numfaces message:"Unexpected numfaces count with PreserveEdgeOrientation = true"
+    ),
+
+    function test_export_object_color_as_display_color_option = (
+        -- Editable Mesh / Editable Poly, with / without a VertexPaint modifier, with no vertex color
+        -- channel or with a channel where all the colors are white. The object color is red, so it
+        -- can be told from the vertex color.
+        function createBox boxName isPoly withVertexPaint isWhite = (
+            local b = Box name:boxName wireColor:(Color 255 0 0)
+            if isPoly then convertToPoly b else convertToMesh b
+            if isWhite do (
+                local ops = if isPoly then polyop else meshop
+                ops.setMapSupport b 0 true
+                ops.defaultMapFaces b 0
+                ops.setVertColor b 0 #{1..b.numverts} (Color 255 255 255)
+            )
+            -- A VertexPaint modifier without any paint stroke creates the channel, all white.
+            if withVertexPaint do addModifier b (VertexPaint())
+            b
+        )
+
+        function getDisplayColor stage boxName = (
+            local prim = stage.GetPrimAtPath ("/" + boxName)
+            assert_true (prim.IsValid()) message:("The prim /" + boxName + " was not exported.")
+            (pyUsdGeom.PrimvarsAPI prim).GetPrimvar "displayColor"
+        )
+
+        function assertConstantColor primvar expected boxName = (
+            assert_true ((primvar.GetAttr()).IsAuthored()) message:("The displayColor of " + boxName + " should be authored.")
+            assert_equal "constant" (primvar.GetInterpolation()) message:("The displayColor of " + boxName + " should be constant.")
+            local value = (primvar.Get())[0]
+            for i = 1 to 3 do (
+                assert_float_equal expected[i] value[i] message:("Unexpected displayColor on " + boxName + ".")
+            )
+        )
+
+        local cases = #()
+        for isPoly in #(false, true) do (
+            for withVertexPaint in #(false, true) do (
+                for isWhite in #(false, true) do (
+                    local boxName = (if isPoly then "poly" else "mesh") + (if withVertexPaint then "_vertexPaint" else "") + (if isWhite then "_white" else "_none")
+                    createBox boxName isPoly withVertexPaint isWhite
+                    -- The mesh has no vertex color if it has no channel and no VertexPaint modifier.
+                    append cases #(boxName, (not isWhite and not withVertexPaint))
+                )
+            )
+        )
+
+        local exportOptions = USDExporter.CreateOptions()
+        exportOptions.FileFormat = #ascii
+        exportOptions.RootPrimPath = "/"
+        exportOptions.SetChannelPrimvarMapping 0 "displayColor"
+
+        -- With the option on (the default), a mesh without vertex color exports its object color.
+        local exportPath = output_prefix + "export_object_color_as_display_color_on.usda"
+        assert_true exportOptions.ExportObjectColorAsDisplayColor message:"ExportObjectColorAsDisplayColor should be true by default."
+        USDExporter.ExportFile exportPath exportOptions:exportOptions
+
+        local stage = pyUsd.Stage.Open exportPath
+        for c in cases do (
+            local expected = if c[2] then [1, 0, 0] else [1, 1, 1]
+            assertConstantColor (getDisplayColor stage c[1]) expected c[1]
+        )
+
+        -- With the option off, a mesh without vertex color exports no displayColor. A mesh with
+        -- a uniform vertex color still exports it as a constant displayColor.
+        exportPath = output_prefix + "export_object_color_as_display_color_off.usda"
+        exportOptions.ExportObjectColorAsDisplayColor = false
+        assert_false exportOptions.ExportObjectColorAsDisplayColor message:"ExportObjectColorAsDisplayColor property could not be set to false."
+        USDExporter.ExportFile exportPath exportOptions:exportOptions
+
+        stage = pyUsd.Stage.Open exportPath
+        for c in cases do (
+            if c[2] then (
+                assert_false (((getDisplayColor stage c[1]).GetAttr()).IsAuthored()) message:("The displayColor of " + c[1] + " should not be authored.")
+            ) else (
+                assertConstantColor (getDisplayColor stage c[1]) [1, 1, 1] c[1]
+            )
+        )
     ),
     
     function test_up_axis_option = (
@@ -1976,6 +2058,7 @@ struct export_options_test
         test_mtl_layer_path,
         test_log_options,
         test_preserve_edge_orientation_option,
+        test_export_object_color_as_display_color_option,
         test_no_file_extension,
         test_file_extension_uppercase,
         test_normals_option,
