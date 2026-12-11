@@ -259,6 +259,29 @@ struct map_channel_export_test
         assert_true (primvarApi.HasPrimvar(targetName)) message:"The main UV channel was not exported to the expected primvar."
     ),
     
+    -- A channel can have map faces but no map vertex. Its faces then index map vertices that do
+    -- not exist: the export must not crash, and the channel must not be exported.
+    function test_channel_without_map_vertex = (
+        for isPoly in #(false, true) do (
+            quickReset()
+            local b = Box name:"channelWithoutMapVertex"
+            if isPoly then convertToPoly b else convertToMesh b
+            local ops = if isPoly then polyop else meshop
+            ops.setMapSupport b 0 true
+            ops.defaultMapFaces b 0
+            ops.setNumMapVerts b 0 0
+
+            local exportPath = output_prefix + "test_channel_without_map_vertex_" + (if isPoly then "poly" else "mesh") + ".usda"
+            USDExporter.ExportFile exportPath exportOptions:exportOptions
+            local stage = pyUsd.Stage.Open(exportPath)
+            local usdBox = stage.GetPrimAtPath("/" + b.name)
+            assert_true (pyUsd.Prim.IsValid(usdBox)) message:"The box was not exported to a USD prim as expected."
+            local primvarApi = pyUsdGeom.PrimvarsAPI(usdBox)
+            local targetName = exportOptions.GetChannelPrimvarName 0
+            assert_false (primvarApi.HasPrimvar(targetName)) message:"A channel without map vertex should not be exported."
+        )
+    ),
+
     function test_channel_config_getters_validation = (
         local exportOptions = USDExporter.CreateOptions()
         local exceptionThrown = false
@@ -301,6 +324,7 @@ struct map_channel_export_test
         test_channel_mapping_config,
         data_type_bump_test,
         test_exclude_channel_from_export,
+        test_channel_without_map_vertex,
         test_channel_config_getters_validation)
 )
 

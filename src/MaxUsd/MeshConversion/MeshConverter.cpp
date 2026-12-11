@@ -693,6 +693,12 @@ bool MeshConverter::ChannelToPrimvar(
         return false;
     }
 
+    // A channel can have map faces but no map vertex (e.g. its vertices were removed). Its faces
+    // then index values that do not exist: there is nothing to export.
+    if (maxMesh.MapDataCount(channel) == 0 || maxMesh.MapData(channel) == nullptr) {
+        return false;
+    }
+
     // Check if we need to write the primvar at this time, given the concerned channels and
     // previously exported times. Depending on when modifiers/tools were written, they may only
     // deal one of the TEXMAP or VERT_COLOR channels - to be safe, we always intersect those two.
