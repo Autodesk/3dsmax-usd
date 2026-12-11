@@ -136,6 +136,20 @@ public:
     void SetPreserveEdgeOrientation(bool preserve);
 
     /**
+     * \brief Gets whether or not the object color is exported as the displayColor of meshes
+     * without vertex color.
+     * \return True if exporting the object color, false otherwise.
+     */
+    bool GetExportObjectColorAsDisplayColor() const;
+
+    /**
+     * \brief Sets whether or not the object color is exported as the displayColor of meshes
+     * without vertex color.
+     * \param exportObjectColor True to export the object color, false otherwise.
+     */
+    void SetExportObjectColorAsDisplayColor(bool exportObjectColor);
+
+    /**
      * \brief Sets default channel to primvar mappings.
      */
     void SetChannelPrimvarMappingDefaults();
@@ -338,6 +352,7 @@ public:
 #ifdef USD_CURVES_SUPPORTED
         fnIdGetAnimationType, fnIdSetAnimationType,
 #endif
+        fnIdGetExportObjectColorAsDisplayColor, fnIdSetExportObjectColorAsDisplayColor,
     };
 
     enum
@@ -381,6 +396,7 @@ public:
         PROP_FNS(fnIdGetUpAxis, GetUpAxis, fnIdSetUpAxis, SetUpAxis, TYPE_ENUM);
         PROP_FNS(fnIdGetBakeObjectOffsetTransform, GetBakeObjectOffsetTransform, fnIdSetBakeObjectOffsetTransform, SetBakeObjectOffsetTransform, TYPE_BOOL);
         PROP_FNS(fnIdGetPreserveEdgeOrientation, GetPreserveEdgeOrientation, fnIdSetPreserveEdgeOrientation, SetPreserveEdgeOrientation, TYPE_BOOL);
+        PROP_FNS(fnIdGetExportObjectColorAsDisplayColor, GetExportObjectColorAsDisplayColor, fnIdSetExportObjectColorAsDisplayColor, SetExportObjectColorAsDisplayColor, TYPE_BOOL);
         PROP_FNS(fnIdGetTimeMode, GetTimeMode, fnIdSetTimeMode, SetTimeMode, TYPE_ENUM);
 #ifdef USD_CURVES_SUPPORTED
         PROP_FNS(fnIdGetAnimationType, GetAnimationType, fnIdSetAnimationType, SetAnimationType, TYPE_ENUM);

@@ -127,6 +127,10 @@ class TestUSDSceneBuilderOptions(unittest.TestCase):
         options.SetPreserveEdgeOrientation(True)
         self.assertTrue(options.GetPreserveEdgeOrientation())
 
+        self.assertTrue(options.GetExportObjectColorAsDisplayColor())
+        options.SetExportObjectColorAsDisplayColor(False)
+        self.assertFalse(options.GetExportObjectColorAsDisplayColor())
+
         self.assertEqual(options.GetChannelPrimvarType(1), maxUsd.PrimvarType.TexCoord2fArray)
         options.SetChannelPrimvarType(1, maxUsd.PrimvarType.Color3fArray)
         self.assertEqual(options.GetChannelPrimvarType(1), maxUsd.PrimvarType.Color3fArray)
@@ -267,6 +271,7 @@ class TestUSDSceneBuilderOptions(unittest.TestCase):
         self.assertEqual(maxUsd.MeshFormat.FromScene, options.GetMeshFormat())
         self.assertTrue(options.GetBakeObjectOffsetTransform())
         self.assertFalse(options.GetPreserveEdgeOrientation())
+        self.assertTrue(options.GetExportObjectColorAsDisplayColor())
         self.assertEqual(options.GetChannelPrimvarType(1), maxUsd.PrimvarType.TexCoord2fArray)
         self.assertEqual(options.GetChannelPrimvarName(1), "st")
         self.assertEqual(options.GetChannelPrimvarAutoExpandType(1), False)
